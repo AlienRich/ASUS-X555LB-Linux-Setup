@@ -182,7 +182,90 @@ sudo update-grub
 
 ---
 
-## 六、一鍵檢查腳本（安裝完成後驗證）
+## 六、Wine 版 LINE 中文輸入與截圖貼上設定（X11 / NVIDIA 環境）
+
+安裝 NVIDIA 專有驅動後，桌面環境預設會以 **X11** 執行。若使用 Wine（如 `wine-stable` 11.0）執行 Windows 版 LINE，建議一併套用以下兩個已實測驗證的設定：
+
+### 1. 改用 Fcitx5 + 新酷音（解決 X11 下 IBus 無法在 LINE 打中文）
+```bash
+sudo apt update
+sudo apt install -y fcitx5 fcitx5-chewing fcitx5-frontend-all fcitx5-config-qt
+im-config -n fcitx5
+```
+
+預先建立新酷音設定檔、放大候選字體（`Sans 18`）並啟用 XIM On-The-Spot：
+```bash
+mkdir -p ~/.config/fcitx5/conf
+
+cat <<'EOF' > ~/.config/fcitx5/profile
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=chewing
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=chewing
+Layout=
+
+[GroupOrder]
+0=Default
+EOF
+
+cat <<'EOF' > ~/.config/fcitx5/conf/classicui.conf
+Vertical Candidate List=False
+WheelForPaging=True
+Font="Sans 18"
+MenuFont="Sans 15"
+TrayFont="Sans Bold 11"
+ShowLayoutNameInIcon=True
+UseInputMethodLanguageToDisplayText=True
+Theme=default
+PerScreenDPI=True
+EOF
+
+cat <<'EOF' > ~/.config/fcitx5/conf/xim.conf
+UseOnTheSpot=True
+EOF
+```
+
+設定 Wine 容器的輸入風格為 `onthespot`（避免組字框固定在視窗左上角；請將 `WINEPREFIX` 改為您的 LINE 容器路徑）：
+```bash
+WINEPREFIX="$HOME/.local/share/wineprefixes/line" wine-stable reg add \
+  "HKEY_CURRENT_USER\\Software\\Wine\\X11 Driver" /v InputStyle /t REG_SZ /d onthespot /f
+```
+> 設定完成後請**登出並重新登入**讓 `fcitx5` 生效（切換輸入法預設為 `Ctrl + Space`，酷音內按 `Shift` 切換中／英）。
+
+### 2. 修復系統截圖直接 `Ctrl + V` 貼進 Wine LINE
+GNOME 內建截圖在 X11 下只會把 `image/png` 放入剪貼簿，導致 Wine 版 LINE 無法直接貼上。本專案附帶的輕量橋接腳本 [`scripts/wine-clipboard-bmp-bridge.py`](scripts/wine-clipboard-bmp-bridge.py) 會在偵測到截圖時自動暫存並同時提供 `text/uri-list`（對應 Windows `CF_HDROP`）、`image/png` 與 `image/bmp`，不需 `sudo` 即可修復 `Ctrl + V` 貼圖：
+
+```bash
+mkdir -p ~/.local/bin ~/.config/autostart
+cp scripts/wine-clipboard-bmp-bridge.py ~/.local/bin/
+chmod +x ~/.local/bin/wine-clipboard-bmp-bridge.py
+
+cat <<'EOF' > ~/.config/autostart/wine-clipboard-bmp-bridge.desktop
+[Desktop Entry]
+Type=Application
+Name=Wine Clipboard BMP Bridge
+Comment=Expose text/uri-list, image/png and image/bmp in X11 clipboard for Wine LINE
+Exec=/home/$USER/.local/bin/wine-clipboard-bmp-bridge.py
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+sed -i "s|\$USER|$USER|g" ~/.config/autostart/wine-clipboard-bmp-bridge.desktop
+
+# 立即於背景啟動
+setsid -f ~/.local/bin/wine-clipboard-bmp-bridge.py </dev/null >/dev/null 2>&1
+```
+
+---
+
+## 七、一鍵檢查腳本（安裝完成後驗證）
 
 將以下指令貼進終端機，可一次確認核心、雙顯卡、Wi-Fi、DKMS 與系統錯誤狀態：
 

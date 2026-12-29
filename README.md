@@ -232,6 +232,59 @@ UseOnTheSpot=True
 EOF
 ```
 
+#### （選用推薦）將 `Caps Lock` 改造成中／英切換鍵
+`fcitx5-chewing` 在 Caps Lock 開啟時會強制進入「暫時小寫英文模式」（容易出現半英半注音如 `gjiapˊ`）。建議取消 Caps Lock 原本的大寫鎖定，改映射為 `F13` 並綁定為 Fcitx5 切換鍵（同時保留 `Ctrl + Space`）：
+```bash
+cat <<'EOF' > ~/.Xmodmap
+clear lock
+keycode 66 = F13 NoSymbol F13
+EOF
+
+mkdir -p ~/.config/autostart
+cat <<'EOF' > ~/.config/autostart/capslock-to-im.desktop
+[Desktop Entry]
+Type=Application
+Name=Caps Lock to Input Method Toggle
+Comment=Disable Caps Lock uppercase lock and remap to F13 for Fcitx5 Chinese/English toggle
+Exec=bash -c "sleep 3 && xmodmap $HOME/.Xmodmap"
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+
+cat <<'EOF' > ~/.config/fcitx5/config
+[Hotkey]
+EnumerateWithTriggerKeys=True
+EnumerateSkipFirst=False
+
+[Hotkey/TriggerKeys]
+0=Control+space
+1=F13
+
+[Hotkey/PrevPage]
+0=Up
+1=Page_Up
+
+[Hotkey/NextPage]
+0=Down
+1=Page_Down
+
+[Behavior]
+ActiveByDefault=False
+ResetStateWhenFocusIn=No
+ShareInputState=No
+PreeditEnabledByDefault=True
+ShowInputMethodInformation=True
+showInputMethodInformationWhenFocusIn=False
+CompactInputMethodInformation=True
+ShowFirstInputMethodInformation=True
+DefaultPageSize=5
+EOF
+
+xmodmap ~/.Xmodmap
+fcitx5-remote -r
+```
+
 設定 Wine 容器的輸入風格為 `onthespot`（避免組字框固定在視窗左上角；請將 `WINEPREFIX` 改為您的 LINE 容器路徑）：
 ```bash
 WINEPREFIX="$HOME/.local/share/wineprefixes/line" wine-stable reg add \
